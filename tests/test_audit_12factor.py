@@ -115,6 +115,15 @@ class AuditTest(unittest.TestCase):
         code, result, _ = self.run_audit("--fail-on", "check")
         self.assertEqual((code, result["findings"]), (0, []))
 
+    def test_sqlite_parity_uses_manifests_and_settings_only(self):
+        self.write("requirements.txt", "psycopg==3.2.0\n")
+        self.write("tools/lint.py", 'RULES = ["sqlite is mentioned here only as text"]\n')
+        self.git_add_all()
+        self.assertNotIn("X-sqlite-with-server-db", self.rules(self.run_audit()[1]))
+        self.write("app/settings.py", 'DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3"}}\n')
+        self.git_add_all()
+        self.assertIn("X-sqlite-with-server-db", self.rules(self.run_audit()[1]))
+
     def test_not_in_version_control(self):
         self.write("requirements.txt", "flask==3.0.0\n")
         self.write(".env", "API_KEY=\n")

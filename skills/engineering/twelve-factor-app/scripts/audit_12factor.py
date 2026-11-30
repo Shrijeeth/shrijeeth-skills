@@ -390,8 +390,20 @@ def project_findings(root: str, files: Sequence[str]) -> List[Finding]:
     sqlite = re.compile(r"\bsqlite3?\b|better-sqlite3|\bSQLite\b", re.I)
     server_db = re.compile(r"\b(?:postgres(?:ql)?|psycopg|\bpg\b|mysql|mariadb|mongodb|sqlserver|mssql|"
                            r"oracle|cockroach)\b", re.I)
-    sqlite_files = [r for r, t in texts.items() if sqlite.search(t)]
-    if sqlite_files and any(server_db.search(t) for t in texts.values()):
+    # Evidence of which databases a deploy uses lives in dependency manifests, config files and settings
+    # modules, not in arbitrary code (which may merely mention database names).
+    def declares_services(rel: str) -> bool:
+        base = os.path.basename(rel)
+        return (base in MANIFESTS or kind(rel) == "config"
+                or bool(re.search(r"(settings|config|database|db)[\w.-]*\.\w+$", base, re.I)))
+    evidence = {r: t for r, t in texts.items() if declares_services(r)}
+    for rel in files:
+        if os.path.basename(rel) in MANIFESTS and rel not in evidence:
+            text = read_text(os.path.join(root, rel))
+            if text is not None:
+                evidence[rel] = text
+    sqlite_files = [r for r, t in evidence.items() if sqlite.search(t)]
+    if sqlite_files and any(server_db.search(t) for t in evidence.values()):
         add("X-sqlite-with-server-db", "X", "check", sqlite_files[0],
             "SQLite used alongside a server database (different backing services between deploys?)",
             "Use the same database type and version in every deploy, e.g. via containers locally.")

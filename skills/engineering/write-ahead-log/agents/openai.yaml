@@ -1,0 +1,3 @@
+interface:
+  display_name: "Write-Ahead Log and Checkpointing"
+  short_description: "Crash safety: log first, flush before acknowledging, checkpoint to bound the log"
