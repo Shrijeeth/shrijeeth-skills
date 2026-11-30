@@ -13,7 +13,7 @@ These are early results. Read the caveats before quoting a number.
 | Haiku 5.5 | 0.87 | 0.73 | +0.13 | 3 | 2 | $0.64 |
 | Sonnet 5.5 | 0.97 | 0.81 | +0.16 | 13 | 2 | $3.01 |
 | Opus 5.5 | 0.97 | 0.97 | 0.00 | 15 | 4 | $6.47 |
-| Fable 5.2 | 0.97 | 0.87 | +0.10 | 15 | 4 | $13.58 |
+| Fable 5.2 | 0.97 | 0.87 (0.97 after correcting two judge errors, see caveats) | +0.10 (0.00 corrected) | 15 | 4 | $13.58 |
 
 Per case, score with plugin / without. Bold marks a difference.
 
@@ -49,6 +49,7 @@ Per case, score with plugin / without. Bold marks a difference.
 - **One run per case.** A single judge verdict can flip between runs. The default for `claude plugin eval` is 3 runs per case; treat any one cell above as a hint, not a measurement.
 - **Two rubrics were revised after the first sweep.** `hexagonal: port-per-table-request` and the reply rubric of `saga: repo-add-step` failed answers that warned about the problem and offered a better design. They now pass those, and both cases were rerun on all four models; the table shows the rerun.
 - **Fable's first sweep hit its cost cap**; its missing and judge-skipped cases were rerun.
+- **Fable's no-plugin score is understated by two judge errors.** In `twelve-factor: cli-scope` (scored 0) and `hexagonal: repo-boundary-audit` (scored 0.5), Fable's answers without the plugin were correct when read by hand: the first said twelve-factor does not fit a local CLI and kept the user config file, and the second found both planted violations with file and line (both regex graders passed). Counting them as passes, Fable scores 0.97 without the plugin, the same as Opus, and its gain is 0. On these evals Fable and Opus perform the same; Fable cost about twice as much.
 
 ## Reproduce
 
