@@ -1,7 +1,7 @@
 {
   "name": "shrijeeth-skills",
   "version": "0.1.0",
-  "description": "Shrijeeth's agent skills for software design and engineering: Hexagonal Architecture, the Twelve-Factor App, and design patterns such as Decorator.",
+  "description": "Shrijeeth's agent skills for software design and engineering: Hexagonal Architecture, the Twelve-Factor App, the Decorator pattern, and write-ahead logging with checkpointing.",
   "author": {
     "name": "Shrijeeth S",
     "url": "https://github.com/Shrijeeth"
@@ -18,11 +18,14 @@
     "twelve-factor",
     "cloud-native",
     "design-patterns",
-    "decorator-pattern"
+    "decorator-pattern",
+    "write-ahead-log",
+    "durability"
   ],
   "skills": [
     "./skills/engineering/hexagonal-architecture",
     "./skills/engineering/twelve-factor-app",
-    "./skills/engineering/decorator-pattern"
+    "./skills/engineering/decorator-pattern",
+    "./skills/engineering/write-ahead-log"
   ]
 }
