@@ -1,25 +1,25 @@
 # Twelve-factor on modern platforms
 
-12factor.net was last updated in 2017 and its examples are Heroku-era. The principles carry over to containers, Kubernetes and serverless. Some practice has moved on, and the revision effort is discussing how to reflect that.
+12factor.net was last updated in 2017 and its examples are Heroku-era. The principles carry over to plain servers, containers, Kubernetes and serverless. Some practice has moved on, and the revision effort is discussing how to reflect that.
 
 ## Factor to platform mapping
 
 This mapping is this skill's guidance, not text from the source.
 
-| Factor | Containers / Kubernetes | Serverless (functions) | PaaS |
-|---|---|---|---|
-| I Codebase | One repo per deployable, one image per commit | One repo per function group, one package per commit | One app per repo |
-| II Dependencies | Lockfile plus pinned base image; system tools installed in the image | Lockfile; layers or bundled binaries | Buildpack reads the manifest |
-| III Config | Env vars from ConfigMaps and Secrets, or mounted secret files | Function env vars plus a secrets manager | Config vars |
-| IV Backing services | URLs in config; managed services attached per environment | Same, with IAM-scoped access | Add-ons attached through config vars |
-| V Build, release, run | CI builds the image once; release = image digest plus manifests and config (Helm or Kustomize, GitOps commit) | Versioned function plus alias; config attached per stage | Slug plus config = numbered release |
-| VI Processes | No local state; avoid PersistentVolumes for app state; no `sessionAffinity` | Already stateless per invocation; never rely on warm-instance memory | Ephemeral filesystem |
-| VII Port binding | `containerPort` behind a Service or Ingress | Platform handles it; the app is a handler | `PORT` provided by the platform |
-| VIII Concurrency | One Deployment per process type; Horizontal Pod Autoscaler | Concurrency managed by the platform | Process types, scaled with the CLI |
-| IX Disposability | Handle SIGTERM within `terminationGracePeriodSeconds`; readiness probes; `preStop` hook to drain | Cold-start time; idempotent handlers for retries | SIGTERM, then SIGKILL after a grace period |
-| X Dev/prod parity | Same images locally (Compose, kind, Tilt, dev containers); Testcontainers in tests | Local emulators are approximations; test against real cloud services in a dev account | Same add-on plans in staging |
-| XI Logs | stdout and stderr collected by a node agent (Fluent Bit, Vector, OpenTelemetry Collector) | stdout to the platform's log service | Log drains |
-| XII Admin processes | A Job, or `kubectl run`, using the same image tag and config | A one-off invocation of a dedicated function from the same package | `heroku run` or an equivalent one-off dyno |
+| Factor | VMs / on-prem servers (systemd, Windows services) | Containers / Kubernetes | Serverless (functions) | PaaS |
+|---|---|---|---|---|
+| I Codebase | One repo per deployable; deploy a tagged commit | One repo per deployable, one image per commit | One repo per function group, one package per commit | One app per repo |
+| II Dependencies | Lockfile plus pinned runtime (version file, OS package or VM image); tools installed by provisioning (Ansible, Chef, Puppet) | Lockfile plus pinned base image; system tools installed in the image | Lockfile; layers or bundled binaries | Buildpack reads the manifest |
+| III Config | Service-manager environment (systemd `EnvironmentFile`, Windows service settings) or a root-owned file outside the deploy directory | Env vars from ConfigMaps and Secrets, or mounted secret files | Function env vars plus a secrets manager | Config vars |
+| IV Backing services | URLs in that environment; DNS names rather than IPs | URLs in config; managed services attached per environment | Same, with IAM-scoped access | Add-ons attached through config vars |
+| V Build, release, run | CI or a build box produces a versioned artifact (package, jar, tarball); release directories plus a `current` symlink (the original's Capistrano example) | CI builds the image once; release = image digest plus manifests and config (Helm or Kustomize, GitOps commit) | Versioned function plus alias; config attached per stage | Slug plus config = numbered release |
+| VI Processes | Sessions and uploads in shared stores, not on one box's disk; no load-balancer affinity | No local state; avoid PersistentVolumes for app state; no `sessionAffinity` | Already stateless per invocation; never rely on warm-instance memory | Ephemeral filesystem |
+| VII Port binding | The service binds a configured port behind the load balancer or reverse proxy | `containerPort` behind a Service or Ingress | Platform handles it; the app is a handler | `PORT` provided by the platform |
+| VIII Concurrency | One service unit per process type, several instances per host or across hosts | One Deployment per process type; Horizontal Pod Autoscaler | Concurrency managed by the platform | Process types, scaled with the CLI |
+| IX Disposability | systemd `TimeoutStopSec` / Windows service stop timeout; drain from the load balancer before stopping | Handle SIGTERM within `terminationGracePeriodSeconds`; readiness probes; `preStop` hook to drain | Cold-start time; idempotent handlers for retries | SIGTERM, then SIGKILL after a grace period |
+| X Dev/prod parity | Same OS and service versions locally (packages pinned to production's, or a VM image) | Same images locally (Compose, kind, Tilt, dev containers); Testcontainers in tests | Local emulators are approximations; test against real cloud services in a dev account | Same add-on plans in staging |
+| XI Logs | stdout captured by journald or the service wrapper, shipped by an agent (rsyslog, Fluent Bit, Vector) | stdout and stderr collected by a node agent (Fluent Bit, Vector, OpenTelemetry Collector) | stdout to the platform's log service | Log drains |
+| XII Admin processes | Run the command from the current release directory with the service's environment loaded | A Job, or `kubectl run`, using the same image tag and config | A one-off invocation of a dedicated function from the same package | `heroku run` or an equivalent one-off dyno |
 
 ## Where practice has moved on
 

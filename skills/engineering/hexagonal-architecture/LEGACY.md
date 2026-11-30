@@ -91,6 +91,9 @@ Where the project already has, or prefers, an ecosystem tool, use it instead; th
 | Go | depguard (golangci-lint), `internal/` packages |
 | PHP | Deptrac |
 | Ruby | Packwerk |
+| Rust | separate crates in a workspace (the compiler enforces it); `cargo-deny` for banned crates |
+| C, C++ | separate libraries or CMake targets with explicit link dependencies; include-what-you-use for include hygiene |
+| No tool available | a scheduled `grep` of the app's imports or includes for adapter paths and infrastructure packages |
 | Any compiled language | separate build modules (Maven/Gradle modules, .NET projects, Cargo crates, workspace packages), so the compiler refuses the wrong import |
 
 ## 9. A small legacy refactor

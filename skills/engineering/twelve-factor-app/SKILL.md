@@ -25,6 +25,8 @@ When this skill says "the factor says", it means 12factor.net or the merged revi
 
 ## The twelve factors
 
+The factors describe a target state. An existing app moves toward them one factor at a time ([LEGACY.md](LEGACY.md)), and an app that meets some of them is partly compliant, not failing.
+
 | # | Factor | Rule (original one-liner) | The quick check |
 |---|---|---|---|
 | I | Codebase | One codebase tracked in revision control, many deploys | One repo per app; every deploy (prod, staging, laptops) runs a commit from it. |
@@ -61,7 +63,7 @@ Pick the one that matches the request.
 
 1. Choose the process types up front (web, worker, scheduler) and how each one starts.
 2. List every value that varies per deploy, and every backing service, as named config (`DATABASE_URL`, `QUEUE_URL`, `PORT`). Read config once at startup, fail fast if a value is missing, and pass it inward.
-3. Declare dependencies with a lockfile, and build one artifact (often a container image) that every environment runs.
+3. Declare dependencies with a lockfile, and build one versioned artifact (a package, jar, tarball, VM image or container image) that every environment runs.
 4. Log to stdout as structured events. Handle SIGTERM. Keep state in backing services only.
 5. Ship migrations and admin tasks as commands in the same codebase, runnable against any release.
 6. Run the same backing service types and versions locally (containers make this cheap).
@@ -87,12 +89,17 @@ For containers, Kubernetes, PaaS, or serverless, [MODERN.md](MODERN.md) maps eac
 ```bash
 python3 <skill-dir>/scripts/audit_12factor.py --root .
 python3 <skill-dir>/scripts/audit_12factor.py --root . --json
-python3 <skill-dir>/scripts/audit_12factor.py --root . --fail-on violation   # CI gate
+python3 <skill-dir>/scripts/audit_12factor.py --root . --write-baseline 12factor-baseline.json   # once, in an existing codebase
+python3 <skill-dir>/scripts/audit_12factor.py --root . --baseline 12factor-baseline.json --fail-on violation   # gate: new findings only
 ```
 
 - `--exclude GLOB` (repeatable) skips paths. Test files are skipped automatically for rules where test fixtures are expected, such as `localhost` URLs.
-- `--write-baseline FILE` records today's findings; `--baseline FILE` then reports only new ones. Use these to adopt it in a legacy codebase.
+- `--write-baseline FILE` records today's findings; `--baseline FILE` then reports only new ones. Use these to adopt it in an existing codebase, wherever checks run (CI, a pre-commit hook, or by hand before a release).
 - `--fail-on violation|check` sets which findings make the exit code `1`. Without it, the script only reports and exits `0`.
+
+- The tracked-file rules (a committed `.env`, version control present) need git. Without git, or with another version control system, those rules are skipped or reported only as a check.
+- Directories that usually hold dependencies or build output (`node_modules`, `vendor`, `build`, `dist`, `bin`, `target`, `obj`, …) are skipped. Pass `--no-default-skip` if a legacy app keeps source in one of them.
+- Without Python, walk the factor table and the questions in [FACTORS.md](FACTORS.md) by hand; the script only speeds that up.
 
 The script finds symptoms in files. It cannot see the deploy pipeline, the runtime platform, or team process, so factors I, V, X and XII need the manual questions in [FACTORS.md](FACTORS.md).
 

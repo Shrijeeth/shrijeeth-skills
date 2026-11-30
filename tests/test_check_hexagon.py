@@ -163,6 +163,13 @@ class CheckHexagonTest(unittest.TestCase):
         self.assertEqual(self.found(result), [("app/orders.py", 2, "adapters.http")])
         self.assertEqual(result["fixed_since_baseline"], 1)
 
+    def test_no_default_skip_scans_build_dirs_inside_the_app(self):
+        self.write("app/build/legacy.py", "import sqlalchemy\n")
+        args = ["--app", "app", "--forbid", "sqlalchemy"]
+        self.assertEqual(self.run_check(*args)[1]["violations"], [])
+        code, result = self.run_check(*args, "--no-default-skip")
+        self.assertEqual((code, self.found(result)), (1, [("app/build/legacy.py", 1, "sqlalchemy")]))
+
     def test_overlapping_paths_are_rejected(self):
         self.write("src/app/x.py", "")
         with contextlib.redirect_stderr(io.StringIO()):

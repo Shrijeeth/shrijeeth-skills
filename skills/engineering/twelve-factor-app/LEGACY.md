@@ -20,11 +20,13 @@ Then run the audit and record the result as a baseline:
 python3 <skill-dir>/scripts/audit_12factor.py --root . --write-baseline 12factor-baseline.json
 ```
 
-In CI, run it with `--baseline 12factor-baseline.json --fail-on violation`, so existing findings are tolerated while new ones fail the build. Re-run `--write-baseline` whenever findings get fixed.
+Then run it with `--baseline 12factor-baseline.json --fail-on violation` wherever checks already run (CI, a pre-commit hook, a scheduled job, or by hand before each release), so existing findings are tolerated while new ones fail. Re-run `--write-baseline` whenever findings get fixed.
 
 ## 2. Add a safety net
 
 Behaviour must not change while the deployment model changes. Add smoke tests at the outermost layer (HTTP checks of key pages and APIs, a worker processing one job) that run against every new release before traffic reaches it. Make rollback to the previous release a single, practised step.
+
+No staging, no automated tests, one production box? Then take a backup before each change, deploy in a quiet window, and verify with a written manual checklist of the same key paths. Turn the checklist into automated smoke tests as soon as you can.
 
 ## 3. Work in this order
 
@@ -36,7 +38,7 @@ Cheap, low-risk, high-value factors come first. Invasive ones come last.
 | 2 | XI Logs to stdout | One handler change; unlocks platform log collection for everything after. |
 | 3 | II Dependencies: manifest and lockfile | Makes builds reproducible, which the next steps rely on. |
 | 4 | IV Backing services via URLs in config | Mostly mechanical once config is externalized. |
-| 5 | V Build, release, run: one artifact | Usually means containerizing. Enables safe rollback. |
+| 5 | V Build, release, run: one artifact | One versioned artifact per commit (package, jar, tarball, installer, VM image or container image). Enables safe rollback. |
 | 6 | IX Disposability: SIGTERM, faster startup | Needed before the platform moves processes around. |
 | 7 | VII Port binding | Easy for most stacks; harder for apps that live inside an app server (see below). |
 | 8 | XII Admin processes from the same release | Move migrations and scripts into the codebase. |
@@ -53,7 +55,7 @@ Reorder when one factor blocks a goal. For example, autoscaling needs VI and IX 
 - Introduce one config module that reads env vars and falls back to the current values. Callers switch to the module first. The fallbacks are deleted last, as values are set in each deploy.
 - Collapse `production.yml` and `staging.yml` into a single file template where every varying value is a variable, then remove the file.
 - Replace `if env == "production"` with the specific flag it really means.
-- Move secrets to the platform's secret store and rotate them. Purge them from history only if policy requires it; rotation is what actually protects you.
+- Move secrets out of the repo, into the platform's secret store, or on plain servers into a root-owned file or the service manager's environment (a systemd `EnvironmentFile`, Windows service settings) outside the deploy directory. Then rotate them. Purge them from history only if policy requires it; rotation is what actually protects you.
 
 **Logs (XI)**
 - Add a stdout handler beside the existing file handler, confirm the platform collects it, then remove the file handler.
@@ -67,8 +69,8 @@ Reorder when one factor blocks a goal. For example, autoscaling needs VI and IX 
 - Wrap each client construction in a function that reads a URL from config. Fix one service at a time.
 
 **Build, release, run (V)**
-- Containerize with the current start command first; optimize later.
-- Tag each image with the commit and promote the same image through every environment.
+- Package what the current deploy produces into one versioned artifact first (a tarball, jar, package, installer or container image built with the current start command); optimize later.
+- Name each artifact after its commit and promote the same artifact through every environment.
 - Move `install`, asset compilation and migrations out of the start command.
 
 **Disposability (IX)**
