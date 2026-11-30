@@ -24,7 +24,7 @@ Where they come from: ports, adapters, primary/secondary and driving/driven are 
   "Interface" means any contract the language can express: an interface, protocol, trait, abstract class, function type, record of functions, or a message schema between services. See the table in [LEGACY.md](LEGACY.md#7-a-port-in-any-language-or-paradigm).
 - **Driving adapter**: translates a driving actor's technology (HTTP request, CLI args, queue message, test case) into a call on a driving port. It **uses** the port.
 - **Driven adapter**: translates a driven port's calls into a technology (SQL, SMTP, REST). It **implements** the port.
-- **Configurator** (composition root): the one place that builds the driven adapters, hands them to the app, and gives the app to the driving adapters. Usually `main`. The only code that knows the concrete implementations on both sides. In a framework, the framework's DI or bootstrap configuration can play this role.
+- **Configurator** (composition root): the one place that builds the driven adapters, hands them to the app, and gives the app to the driving adapters. Usually `main`. The only code that knows the concrete implementations on both sides. In a framework, the framework's DI or bootstrap configuration can play this role. Where the configurator gets its config (env vars, one place, read at startup) is a twelve-factor concern: call the Skill tool with "twelve-factor-app".
 - **Test double**: a driven adapter written for tests, usually in memory. It is a real adapter for the port, not a mocking trick.
 
 ## The rules

@@ -75,6 +75,7 @@ To update, run `npx skills@latest update`.
 The agent reaches for these when the conversation calls for them. You can also call them by name.
 
 - **[hexagonal-architecture](./skills/engineering/hexagonal-architecture/SKILL.md)**: Design, refactor, or review code with Alistair Cockburn's Hexagonal Architecture (Ports and Adapters). Works for new and legacy systems in any language. Covers the vocabulary and rules, incremental adoption in existing codebases, port design, the four-stage test sequence, common misconceptions, and worked TypeScript and Python examples. Includes [`check_hexagon.py`](./skills/engineering/hexagonal-architecture/scripts/check_hexagon.py), which fails when the app imports its adapters or infrastructure packages (Python, JS/TS, Go, JVM, C#), with a baseline mode so legacy codebases fail only on new violations.
+- **[twelve-factor-app](./skills/engineering/twelve-factor-app/SKILL.md)**: Design, audit, or migrate a service with the Twelve-Factor App methodology, for new and legacy apps on any platform. Covers each factor's principles (12factor.net plus the 2024 to 2025 open-source revision), a migration order for legacy apps, a mapping to containers, Kubernetes, PaaS and serverless, and the open revision proposals (identity, telemetry, mounted secrets). Includes [`audit_12factor.py`](./skills/engineering/twelve-factor-app/scripts/audit_12factor.py), which reports likely violations by factor without printing secrets, with a baseline mode for legacy codebases.
 
 ## Developing
 
