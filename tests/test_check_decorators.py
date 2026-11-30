@@ -183,6 +183,49 @@ class CheckDecoratorsTest(unittest.TestCase):
         self.assertIn("keys", self.gaps_message(result, "CachedStore"))
         self.assertIn("describe", self.gaps_message(result, "MeteredRepo"))
 
+    def test_typescript_inherited_no_op_base_and_get_method(self):
+        self.write("src/store.ts", """\
+            export interface BlobStore {
+              get(key: string): Promise<string>;
+              list(prefix: string): Promise<string[]>;
+              close(): Promise<void>;
+            }
+            export abstract class BaseStore implements BlobStore {
+              abstract get(key: string): Promise<string>;
+              async list(_p: string): Promise<string[]> { return []; }
+              async close(): Promise<void> {}
+            }
+            export class EncryptingStore extends BaseStore {
+              constructor(private readonly inner: BlobStore) { super(); }
+              async get(k: string) { return this.inner.get(k); }
+            }
+            export abstract class ForwardingStore implements BlobStore {
+              constructor(protected readonly inner: BlobStore) {}
+              get(k: string) { return this.inner.get(k); }
+              list(p: string) { return this.inner.list(p); }
+              close() { return this.inner.close(); }
+            }
+            export class TracingStore extends ForwardingStore {
+              get(k: string) { return this.inner.get(k); }
+            }
+            export class LoggingStore implements BlobStore {
+              constructor(private readonly inner: BlobStore) {}
+              list(p: string) { return this.inner.list(p); }
+              close() { return this.inner.close(); }
+            }
+            """)
+        _, result = self.run_check()
+        summary = self.summary(result)
+        self.assertIn(("warning", "EncryptingStore", "BlobStore"), summary)
+        message = self.gaps_message(result, "EncryptingStore")
+        self.assertIn("close (inherited from BaseStore)", message)
+        self.assertIn("list (inherited from BaseStore)", message)
+        self.assertIn(("info", "ForwardingStore", "BlobStore"), summary)   # a forwarding base decorator
+        # `get` is a TypeScript method; an interface method with no body is a compile error, not a gap.
+        self.assertIn(("info", "LoggingStore", "BlobStore"), summary)
+        store = next(d for d in check.parse_braces("s.ts", "interface S { get(k: string): string; }", "ts"))
+        self.assertIn("get", store.methods)
+
     def test_no_default_skip(self):
         self.write("build/legacy.py", """\
             class Base:

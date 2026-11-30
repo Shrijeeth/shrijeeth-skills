@@ -72,7 +72,7 @@ To update, run `npx skills@latest update`.
 |---|---|---|
 | [`skills/`](./skills/) | agents | Lean `SKILL.md` files: the rules that change behaviour, workflows, and when to run the scripts. Procedural reference files and the scripts themselves. |
 | [`docs/`](./docs/README.md) | people | Guides that explain each concept: origin, vocabulary, why each rule exists, diagrams, examples, comparisons, and sources. |
-| [`evals/`](./evals/) | maintainers | Eval cases that check each skill makes an agent do better than it does without the skill. |
+| [`evals/`](./evals/) | maintainers | Eval cases that check each skill makes an agent do better than it does without the skill. Latest results: [evals/RESULTS.md](./evals/RESULTS.md). |
 
 ## Skills
 
@@ -100,8 +100,10 @@ claude plugin validate .
 scripts/link-skills.sh      # symlink skills into ~/.claude/skills and ~/.agents/skills
 
 # Evals: each case runs with and without the plugin and reports the difference.
-claude plugin eval . --case 'write-ahead-log-*' --runs 1 --no-publish   # one skill, cheap
-claude plugin eval . --no-publish                                       # full suite (3 runs per case)
+# one skill, one run per case (repo cases need --scaffold and Bash)
+claude plugin eval . --case 'write-ahead-log-*' --runs 1 --scaffold --allow-tools Bash Edit Write --judge-model sonnet --no-publish
+# full suite on one model (3 runs per case)
+claude plugin eval . --model claude-sonnet-5-5 --scaffold --allow-tools Bash Edit Write --judge-model sonnet --no-publish
 ```
 
 See [AGENTS.md](./AGENTS.md) for repo conventions (CLAUDE.md imports it).

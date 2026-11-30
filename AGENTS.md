@@ -54,9 +54,12 @@ Each case is `evals/<skill>/<case>/prompt.md` plus `graders/*.md`, run by `claud
 
 - Target a mistake agents actually make without the skill. A case that both arms pass proves nothing. Agents usually find bugs in code put in front of them. Skills pay off when the user asks for the wrong thing (the agent complies unless the skill says otherwise), and when the skill holds a specific technique the agent does not reach for.
 - Set `timeout_seconds: 600`. A run that times out produced no answer, so rerun it before reading its score.
-- Embed the code in the prompt, so no scaffold script is needed.
+- Two kinds of case, and each skill needs both:
+  - **Prompt-only:** the code is embedded in `prompt.md`. Cheap; tests the rules.
+  - **Repo** (tag `repo`): a sample repo in `repo/`, copied into the workspace by `fixture.sh` (named in `case.yaml` as `context.scaffold_script`), with Bash allowed. Tests what prompt-only cases cannot: whether the skill fires when the prompt does not name the concern, and whether the agent runs the skill's script. Plant problems the script finds, and grade the reply or the edited file. Add a `tool_used: Bash` grader with `arm: with-only` that names the script.
 - Use deterministic graders (`regex`) where a correct answer must contain something checkable, plus one `llm` rubric for the reasoning. Include a `tool_used: Skill` grader; it reports whether the skill fired and is not scored.
-- Run cheaply while iterating: `claude plugin eval . --case '<skill>-*' --runs 1 --no-publish`. Results go to `evals/results/`, which is gitignored.
+- Run cheaply while iterating: `claude plugin eval . --case '<skill>-*' --runs 1 --scaffold --allow-tools Bash Edit Write --judge-model sonnet --no-publish`. Results go to `evals/results/`, which is gitignored. Add `--model <id>` to compare models.
+- Building a repo case often finds bugs in the skill's own script. Fix the script and add a test.
 
 ## Every skill works for new and legacy projects
 

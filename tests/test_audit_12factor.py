@@ -100,6 +100,19 @@ class AuditTest(unittest.TestCase):
         self.assertNotIn(SECRET, raw)      # secret values are never printed
         self.assertNotIn(FAKE_AWS_KEY, raw)
 
+    def test_migrations_in_start_command(self):
+        self.write("Dockerfile", """\
+            FROM python:3.12-slim
+            RUN python manage.py collectstatic
+            CMD sh -c "python manage.py migrate && gunicorn app:app"
+            """)
+        self.write("Procfile", "release: python manage.py migrate\nweb: rails db:migrate && rails server\n")
+        self.write("deploy/entrypoint.sh", "#!/bin/sh\n# alembic upgrade head is run by the release job\nexec gunicorn app:app\n")
+        self.git_add_all()
+        _, result, _ = self.run_audit()
+        hits = sorted((f["file"], f["line"]) for f in result["findings"] if f["rule"] == "V-migrate-at-start")
+        self.assertEqual(hits, [("Dockerfile", 3), ("Procfile", 2)])   # release phase and comments are fine
+
     def test_compliant_app_is_clean(self):
         self.write("package.json", '{"scripts": {"start": "node server.js"}}\n')
         self.write("package-lock.json", "{}\n")

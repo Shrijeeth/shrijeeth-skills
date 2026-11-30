@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: invoicer}
+spec:
+  replicas: 4
+  template:
+    spec:
+      containers:
+        - name: web
+          image: registry.example.com/invoicer:latest
+          envFrom: [{secretRef: {name: invoicer}}]
