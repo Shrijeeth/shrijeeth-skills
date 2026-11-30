@@ -1,0 +1,22 @@
+{
+  "name": "shrijeeth",
+  "owner": {
+    "name": "Shrijeeth S",
+    "url": "https://github.com/Shrijeeth"
+  },
+  "description": "Shrijeeth's agent skills, as an installable plugin.",
+  "plugins": [
+    {
+      "name": "shrijeeth-skills",
+      "source": "./",
+      "description": "Agent skills for software design and engineering: Hexagonal Architecture (Ports and Adapters) and more.",
+      "category": "engineering",
+      "keywords": [
+        "engineering",
+        "skills",
+        "architecture",
+        "hexagonal-architecture"
+      ]
+    }
+  ]
+}

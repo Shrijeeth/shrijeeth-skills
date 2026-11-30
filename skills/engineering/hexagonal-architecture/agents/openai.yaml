@@ -1,0 +1,3 @@
+interface:
+  display_name: "Hexagonal Architecture"
+  short_description: "Ports and adapters: keep the app free of infrastructure"
