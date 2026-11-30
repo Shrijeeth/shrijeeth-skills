@@ -8,3 +8,4 @@ Model- or user-reachable: the agent picks these up from context, or you call the
 
 - **[hexagonal-architecture](./hexagonal-architecture/SKILL.md)**: Design, refactor, or review code with Hexagonal Architecture (Ports and Adapters): vocabulary, rules, workflows, worked examples, and a dependency-direction checker script.
 - **[twelve-factor-app](./twelve-factor-app/SKILL.md)**: Design, audit, or migrate a service with the Twelve-Factor App methodology: each factor's principles, legacy migration order, platform mapping, and an audit script.
+- **[decorator-pattern](./decorator-pattern/SKILL.md)**: Apply, refactor toward, or review the Decorator pattern: rules, related patterns, language idioms, legacy techniques, and a forwarding-gap checker.

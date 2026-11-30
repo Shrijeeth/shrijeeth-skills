@@ -9,14 +9,15 @@
     {
       "name": "shrijeeth-skills",
       "source": "./",
-      "description": "Agent skills for software design and engineering: Hexagonal Architecture, Twelve-Factor App, and more.",
+      "description": "Agent skills for software design and engineering: Hexagonal Architecture, Twelve-Factor App, design patterns, and more.",
       "category": "engineering",
       "keywords": [
         "engineering",
         "skills",
         "architecture",
         "hexagonal-architecture",
-        "twelve-factor"
+        "twelve-factor",
+        "design-patterns"
       ]
     }
   ]
