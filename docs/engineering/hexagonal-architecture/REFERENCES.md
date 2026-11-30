@@ -25,5 +25,5 @@
 
 ## Existing and legacy systems
 
-- Michael Feathers, _Working Effectively with Legacy Code_ (2004). Characterization tests and dependency-breaking techniques used in [LEGACY.md](LEGACY.md).
+- Michael Feathers, _Working Effectively with Legacy Code_ (2004). Characterization tests and dependency-breaking techniques used in the skill's [LEGACY.md](../../../skills/engineering/hexagonal-architecture/LEGACY.md).
 - Martin Fowler, "Strangler Fig Application". https://martinfowler.com/bliki/StranglerFigApplication.html

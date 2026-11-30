@@ -12,7 +12,7 @@
 - Eric Freeman, Elisabeth Freeman, Kathy Sierra, Bert Bates, _Head First Design Patterns_ (O'Reilly, 2004), cited by Wikipedia.
 - Python Wiki, "DecoratorPattern". https://wiki.python.org/moin/DecoratorPattern
 - Portland Pattern Repository, "DecoratorPattern". https://wiki.c2.com/?DecoratorPattern
-- Michael Feathers, _Working Effectively with Legacy Code_ (2004). Dependency-breaking techniques used in [LEGACY.md](LEGACY.md).
+- Michael Feathers, _Working Effectively with Legacy Code_ (2004). Dependency-breaking techniques used in the skill's [LEGACY.md](../../../skills/engineering/decorator-pattern/LEGACY.md).
 
 ## Not used
 

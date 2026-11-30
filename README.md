@@ -66,19 +66,29 @@ To update, run `npx skills@latest update`.
 
 </details>
 
+## How the repo is organised
+
+| Folder | For | What is in it |
+|---|---|---|
+| [`skills/`](./skills/) | agents | Lean `SKILL.md` files: the rules that change behaviour, workflows, and when to run the scripts. Procedural reference files and the scripts themselves. |
+| [`docs/`](./docs/README.md) | people | Guides that explain each concept: origin, vocabulary, why each rule exists, diagrams, examples, comparisons, and sources. |
+| [`evals/`](./evals/) | maintainers | Eval cases that check each skill makes an agent do better than it does without the skill. |
+
 ## Skills
 
 ### Engineering
 
-#### Model-invoked
+All are model-invoked: the agent loads one when the conversation calls for it, and you can also call them by name. Each works for new and legacy codebases in any language.
 
-The agent reaches for these when the conversation calls for them. You can also call them by name.
+| Skill | Guide for people | What the agent gets |
+|---|---|---|
+| [hexagonal-architecture](./skills/engineering/hexagonal-architecture/SKILL.md) | [Hexagonal Architecture](./docs/engineering/hexagonal-architecture/README.md) | Rules for ports and adapters, refactoring workflows for legacy code, and [`check_hexagon.py`](./skills/engineering/hexagonal-architecture/scripts/check_hexagon.py), which flags app code that imports adapters or infrastructure (Python, JS/TS, Go, JVM, C#). |
+| [twelve-factor-app](./skills/engineering/twelve-factor-app/SKILL.md) | [Twelve-Factor App](./docs/engineering/twelve-factor-app/README.md) | A factor checklist, a legacy migration order, a platform mapping (VMs, Kubernetes, serverless, PaaS), and [`audit_12factor.py`](./skills/engineering/twelve-factor-app/scripts/audit_12factor.py), a repo audit by factor that never prints secrets. |
+| [decorator-pattern](./skills/engineering/decorator-pattern/SKILL.md) | [Decorator pattern](./docs/engineering/decorator-pattern/README.md) | Wrapper rules, language idioms, legacy techniques, and [`check_decorators.py`](./skills/engineering/decorator-pattern/scripts/check_decorators.py), which finds forwarding gaps compilers miss. |
+| [write-ahead-log](./skills/engineering/write-ahead-log/SKILL.md) | [Write-ahead logging and checkpointing](./docs/engineering/write-ahead-log/README.md) | Crash-safety rules, checkpoint tuning, [`durability_lint.py`](./skills/engineering/write-ahead-log/scripts/durability_lint.py) for risky code and config, and [`reference_wal.py`](./skills/engineering/write-ahead-log/scripts/reference_wal.py), a crash-tested reference log. |
+| [saga-pattern](./skills/engineering/saga-pattern/SKILL.md) | [Saga pattern](./docs/engineering/saga-pattern/README.md) | Step-ordering, idempotency and compensation rules, [`saga_check.py`](./skills/engineering/saga-pattern/scripts/saga_check.py), which prints a failure-matrix test plan, and [`reference_saga.py`](./skills/engineering/saga-pattern/scripts/reference_saga.py), a crash-tested orchestrator. |
 
-- **[hexagonal-architecture](./skills/engineering/hexagonal-architecture/SKILL.md)**: Design, refactor, or review code with Alistair Cockburn's Hexagonal Architecture (Ports and Adapters). Works for new and legacy systems in any language. Covers the vocabulary and rules, incremental adoption in existing codebases, port design, the four-stage test sequence, common misconceptions, and worked TypeScript and Python examples. Includes [`check_hexagon.py`](./skills/engineering/hexagonal-architecture/scripts/check_hexagon.py), which fails when the app imports its adapters or infrastructure packages (Python, JS/TS, Go, JVM, C#), with a baseline mode so legacy codebases fail only on new violations.
-- **[twelve-factor-app](./skills/engineering/twelve-factor-app/SKILL.md)**: Design, audit, or migrate a service with the Twelve-Factor App methodology, for new and legacy apps on any platform. Covers each factor's principles (12factor.net plus the 2024 to 2025 open-source revision), a migration order for legacy apps, a mapping to containers, Kubernetes, PaaS and serverless, and the open revision proposals (identity, telemetry, mounted secrets). Includes [`audit_12factor.py`](./skills/engineering/twelve-factor-app/scripts/audit_12factor.py), which reports likely violations by factor without printing secrets, with a baseline mode for legacy codebases.
-- **[decorator-pattern](./skills/engineering/decorator-pattern/SKILL.md)**: Apply, refactor toward, or review the Decorator pattern (GoF wrapper) in any language, including legacy code without interfaces. Covers the rules (forward everything, wrap interfaces not concrete classes, one responsibility each, explicit order), comparisons with Adapter, Proxy, Facade, Composite, Chain of Responsibility, Strategy and AOP, and language idioms from Kotlin `by` to Go middleware. Includes [`check_decorators.py`](./skills/engineering/decorator-pattern/scripts/check_decorators.py), which lists decorators and finds the forwarding gaps compilers miss (Python, Java, Kotlin, C#, TS/JS).
-- **[write-ahead-log](./skills/engineering/write-ahead-log/SKILL.md)**: Design, review, or retrofit crash safety with write-ahead logging and checkpointing, for new components and legacy code alike. Covers the rules (log first, durable before acknowledged, checksummed records, fatal fsync errors, directory fsync, atomic checkpoints, low-water marks), what storage really guarantees, PostgreSQL and SQLite checkpoint tuning, and checkpointing jobs, consumers and stream processors. Includes [`durability_lint.py`](./skills/engineering/write-ahead-log/scripts/durability_lint.py) for risky code and config, and [`reference_wal.py`](./skills/engineering/write-ahead-log/scripts/reference_wal.py), a small tested WAL with a crash-simulation self-test.
-- **[saga-pattern](./skills/engineering/saga-pattern/SKILL.md)**: Design, review, or retrofit sagas, which keep data consistent across services with local transactions and compensations instead of distributed transactions, including existing multi-step processes that leave partial state behind. Covers compensable, pivot and retryable steps, idempotency, the transactional outbox, choreography vs orchestration, and isolation countermeasures. Includes [`saga_check.py`](./skills/engineering/saga-pattern/scripts/saga_check.py), which validates a saga spec and prints its failure matrix as a test plan, and [`reference_saga.py`](./skills/engineering/saga-pattern/scripts/reference_saga.py), a small orchestrator with a durable log and a crash-at-every-boundary self-test.
+The scripts need Python 3.8+ and nothing else. Every script that reports violations has a baseline mode, so an existing codebase fails only on new findings.
 
 ## Developing
 
@@ -88,6 +98,10 @@ npm run check-frontmatter   # every SKILL.md parses the way installers parse it
 npm test                    # script tests
 claude plugin validate .
 scripts/link-skills.sh      # symlink skills into ~/.claude/skills and ~/.agents/skills
+
+# Evals: each case runs with and without the plugin and reports the difference.
+claude plugin eval . --case 'write-ahead-log-*' --runs 1 --no-publish   # one skill, cheap
+claude plugin eval . --no-publish                                       # full suite (3 runs per case)
 ```
 
 See [AGENTS.md](./AGENTS.md) for repo conventions (CLAUDE.md imports it).

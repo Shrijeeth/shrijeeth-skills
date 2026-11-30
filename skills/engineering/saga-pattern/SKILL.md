@@ -1,111 +1,71 @@
 ---
 name: saga-pattern
-description: Design, review, or retrofit sagas, which keep data consistent across services or systems without distributed transactions by using local transactions plus compensating transactions. Use when a business operation spans several services, databases or external APIs; the user mentions sagas, compensating transactions, choreography or orchestration, distributed transactions, two-phase commit alternatives, the transactional outbox, idempotent consumers, or long-running workflows; or an existing multi-step process leaves partial state behind when a step fails.
+description: Design, review, or retrofit sagas, which keep data consistent across services or systems with local and compensating transactions instead of distributed transactions. Use when a business operation spans several services, databases or external APIs and must not leave partial state when a step fails, or the user asks about sagas, compensating transactions, choreography versus orchestration, the transactional outbox, or idempotent consumers.
 ---
 
 # Saga pattern
 
-**The original idea** (Hector Garcia-Molina and Kenneth Salem, "Sagas", 1987): a long-lived transaction "is a saga if it can be written as a sequence of transactions that can be interleaved with other transactions." Each transaction Ti has a compensating transaction Ci. The system then guarantees that "either the sequence T1, T2, ..., Tn ... or the sequence T1, T2, ..., Tj, Cj, ..., C2, C1 for some 0 ≤ j < n will be executed."
+A saga is a sequence of local transactions, each committing in one participant. If a step fails, compensating transactions semantically undo the earlier steps. A saga gives up two things: true **rollback** (compensation is a business operation, such as a refund, not a restore) and **isolation** (other sagas can see partial results).
 
-**Today's use** (Chris Richardson, microservices.io; Microsoft's Azure Architecture Center): when each service owns its database and two-phase commit "is not an option", implement a business transaction that spans services as a saga. A saga is "a reliably coordinated sequence of local transactions": each step commits locally and triggers the next. If a step fails, compensating transactions undo the earlier steps.
+Background, vocabulary and history for humans: [docs/engineering/saga-pattern](https://github.com/Shrijeeth/shrijeeth-skills/tree/main/docs/engineering/saga-pattern).
 
-What a saga does **not** give you:
+## Rules, and the mistake each prevents
 
-- **Rollback.** Compensation "undoes, from a semantic point of view, any of the actions performed by Ti, but does not necessarily return the database to the state that existed when the execution of Ti began" (the paper). Refunding a charge is not the same as never charging.
-- **Isolation.** "Sagas may view the partial results of other sagas" (the paper). Concurrent sagas can cause lost updates, dirty reads and fuzzy reads unless you add countermeasures. See [ISOLATION.md](ISOLATION.md).
+1. **One local transaction per step, and no locks across participants.**
+2. **Every step that a failing step can follow needs a compensation.** *Prevents:* partial state with no way back.
+3. **Order steps by reversibility:** validations and reservations first, then the **pivot** (the irreversible point of no return), then only **retryable** steps. Turn final actions into reservations where you can, such as authorize and then capture.
+4. **Never compensate past the pivot.** After it, retry forward. If retries run out, alert a person.
+5. **Make every step, compensation and message handler idempotent,** with a stable key such as `saga_id:step:do` or `saga_id:step:undo` that the participant checks. *Prevents:* double charges after a retry, a redelivery or a coordinator restart.
+6. **Assume compensations can fail.** Retry them, record progress, and escalate when stuck. A compensation must be safe whether or not the original step took effect.
+7. **Save the state change and the outgoing message in one local transaction** (transactional outbox, or event sourcing). *Prevents:* "saved but never told the next service", or the reverse.
+8. **Retry transient errors; compensate business failures** once retries are exhausted.
+9. **Give every step a timeout.** A participant can hang instead of failing.
+10. **Design for concurrent sagas** with countermeasures: a semantic lock (PENDING status), commutative updates, or rereading the value before writing ([ISOLATION.md](ISOLATION.md)).
+11. **Make it observable:** one correlation ID, a visible saga state, and an alert for sagas stuck too long.
 
-## Vocabulary
-
-- **Local transaction (step):** one atomic change in one participant's own data store.
-- **Participant:** the service or system that runs a step.
-- **Compensating transaction (compensation):** a step that semantically undoes an earlier one: cancel, release, refund, or mark rejected.
-- **Compensable / pivot / retryable steps** (Microsoft's terms):
-  - **Compensable** steps can be undone.
-  - The **pivot** is "the point of no return": once it succeeds, the saga must complete.
-  - **Retryable** steps follow the pivot. They are idempotent and are retried until the saga reaches its final state.
-- **Choreography:** participants react to each other's events, with no central coordinator.
-- **Orchestration:** an orchestrator tells each participant what to do and tracks the saga's state.
-- **Saga log:** the durable record of which steps and compensations have completed. The paper's saga execution component keeps one; an orchestrator or workflow engine does today.
-- **Countermeasure:** a design technique that restores some isolation, such as a semantic lock or commutative updates.
-
-## The rules
-
-1. **Every step is a local transaction.** It commits in one participant's store. A saga never holds locks across participants.
-2. **Every step that a failing step can follow needs a compensation.** Richardson: each step "followed by a step that can fail (for business reasons) must have a corresponding compensating transaction."
-3. **Order steps by reversibility.** Put validations and reversible work first, the pivot (irreversible or hardest to undo) next, and only retryable work after it. Microsoft: define the points of no return and put them after critical validations.
-4. **Never compensate past the pivot.** After it, the saga only moves forward. If forward steps keep failing, alert a person instead.
-5. **Everything is idempotent.** Steps, compensations and message handlers can run more than once: after retries, redelivery, or a coordinator restart. Pass an idempotency key and let the participant ignore duplicates (Richardson's Idempotent Consumer).
-6. **Compensations can fail too.** Retry them, record progress so they resume where they stopped, and escalate to a person when they cannot finish. The paper calls a saga whose compensation cannot run "stuck". Microsoft says to raise an alert with detailed failure information.
-7. **Update state and send the message atomically.** A participant must commit its change and publish the event or command together, or a crash leaves them out of step. Use the Transactional Outbox (or event sourcing) rather than a distributed transaction (Richardson).
-8. **Retry transient errors, compensate business failures.** Microsoft: retry transient errors before compensating, and compensate only when retries are exhausted or the failure cannot be recovered.
-9. **Every step has a timeout.** A participant can hang instead of failing (Microsoft). Decide what a timeout means: retry, compensate, or ask a person.
-10. **Design for concurrent sagas.** Assume another saga can read or change the same records in between your steps, and choose countermeasures deliberately ([ISOLATION.md](ISOLATION.md)).
-11. **Make the saga observable.** Use one correlation ID across all steps, a visible saga state, and an alert on sagas stuck in a state too long.
-
-## When to use it, and when not
-
-Use it, per Microsoft, when "you need to ensure data consistency in a distributed system without tight coupling" and must compensate if a step fails. Typical cases: orders spanning inventory, payment and shipping; account provisioning across several systems; bookings across several providers.
-
-Do not use it, or reconsider, when:
-
-- the data can live in **one database**: one local transaction is simpler and gives you real isolation;
-- the operation **cannot tolerate temporary inconsistency**, or no compensation can reliably restore a valid state (Microsoft's compensating-transaction guidance);
-- the steps are **tightly coupled**, or there are **cyclic dependencies** between participants (Microsoft);
-- **most failures are transient** and retrying alone fixes them (Microsoft).
+Do not use a saga when the data can live in one database, when the business cannot tolerate temporary inconsistency, or when retrying alone fixes most failures. Never propose two-phase commit across services as the default.
 
 ## Workflows
 
-Pick the one that matches the request.
+**A. Design.**
+1. List the steps (one local transaction each), with each step's business failure.
+2. Classify each as compensable, pivot or retryable, and order them by rule 3.
+3. Write each compensation as a business operation.
+4. Choose orchestration or choreography ([COORDINATION.md](COORDINATION.md)).
+5. Add idempotency keys, timeouts, retry policies and countermeasures.
+6. Write the saga as JSON and run the checker. Turn its failure matrix into tests ([DESIGN.md](DESIGN.md)).
 
-### A. Designing a saga
+**B. Existing systems.** Many processes are already unnamed sagas: chained API calls or multi-database jobs that leave partial state when they fail. Follow [LEGACY.md](LEGACY.md):
+1. Document the current steps as a spec, and run the checker.
+2. Add a saga log so stuck runs are visible.
+3. Add idempotency keys.
+4. Automate today's manual cleanup as compensations.
+5. Reorder so the irreversible step becomes the pivot.
+6. Add an outbox.
 
-1. List the steps, each one local transaction in one participant, with the business reason each could fail.
-2. Classify each step as compensable, the pivot, or retryable, and order them by rule 3.
-3. Write each compensation as a business operation ("release the reservation", "issue a refund"), and decide what it means when the original step has partly taken effect or never ran.
-4. Choose coordination: orchestration or choreography ([COORDINATION.md](COORDINATION.md)).
-5. Make every step and compensation idempotent, and give every step a timeout and retry policy.
-6. Pick countermeasures for concurrent sagas ([ISOLATION.md](ISOLATION.md)).
-7. Describe the saga as JSON and run `scripts/saga_check.py`. Fix its errors, and turn its failure matrix into tests.
-
-Details: [DESIGN.md](DESIGN.md).
-
-### B. Bringing sagas to an existing system
-
-Most real sagas start as a multi-step process that already leaves partial state behind when it fails: a script, a job, a chain of API calls, or a monolith being split. Follow [LEGACY.md](LEGACY.md): document the current steps as a saga spec, run the checker to see what is missing, then add idempotency, compensations, a saga log and an outbox one step at a time.
-
-### C. Reviewing a saga
-
-1. Write down or extract the steps as a spec, then run the checker.
-2. Check rules 1 to 11 by hand. Look closely at what happens on a coordinator crash between "step done" and "next step sent", duplicate messages, a compensation failing, and two sagas touching the same record.
-3. Report each gap with the rule broken and the inconsistency it allows.
+**C. Review.** Run the checker on the spec. Then check by hand: a coordinator crash between "step done" and "next step sent", duplicate messages, a compensation failing, and two sagas on one record.
 
 ## Scripts
 
-Both live in this skill's `scripts/` folder. They need Python 3.8+ and the standard library only.
+Both need Python 3.8+ and the standard library only.
 
-**`saga_check.py`** checks a saga spec and prints its failure matrix, which doubles as a test plan.
+- **`scripts/saga_check.py`** validates a JSON saga spec and prints a failure matrix that doubles as a test plan.
+  - It checks compensations, pivot placement, idempotency and timeouts.
+  - The matrix lists, for each failing step, the compensations that run and their order.
+  - An example spec is in `examples/create-order.json`.
 
-- **What it checks:**
-  - every step that a failing step can follow has a compensation;
-  - there is at most one pivot, and only retryable steps follow it;
-  - compensations and retryable steps are idempotent;
-  - timeouts and retry policies are set.
-- **The failure matrix:** for every step that fails, which compensations run and in what order.
-- **Specs:** an example is in `examples/create-order.json`. It works for sagas you are designing or ones you are documenting from an existing system.
+  ```bash
+  python3 <skill-dir>/scripts/saga_check.py saga.json            # report and failure matrix
+  python3 <skill-dir>/scripts/saga_check.py sagas.json --fail     # exit 1 on errors
+  ```
 
-```bash
-python3 <skill-dir>/scripts/saga_check.py saga.json            # report and failure matrix
-python3 <skill-dir>/scripts/saga_check.py sagas.json --fail     # exit 1 on errors, for a review gate
-```
+- **`scripts/reference_saga.py`** is a small orchestrator with a durable saga log, idempotency keys and pivot handling, for reading and porting. `selftest` crashes it at every boundary. In production, prefer a workflow engine ([COORDINATION.md](COORDINATION.md)).
 
-Without Python, apply rules 2 to 5 to the step table by hand and write the matrix yourself: for each step, list the compensations of the steps before it, in reverse.
-
-**`reference_saga.py`** is a small orchestrator with a durable saga log, idempotency keys, retries before compensation, pivot handling, and a "needs attention" outcome. Run `python3 reference_saga.py selftest` to crash it at every boundary and confirm every effect still happens exactly once. It is a reference to read and port; in production, prefer a workflow engine or library ([COORDINATION.md](COORDINATION.md)).
+Without Python, write the step table and failure matrix by hand: for each step, list the compensations of the steps before it, in reverse order.
 
 ## Reference files
 
-- [DESIGN.md](DESIGN.md): step design, compensations, idempotency keys, the saga log, the outbox, timeouts, telling the client the outcome, and testing.
-- [ISOLATION.md](ISOLATION.md): the anomalies concurrent sagas cause, and the countermeasures for each.
-- [COORDINATION.md](COORDINATION.md): choreography vs orchestration, and workflow engines.
-- [LEGACY.md](LEGACY.md): turning existing multi-step processes and monolith transactions into sagas.
-- [REFERENCES.md](REFERENCES.md): sources.
+- [DESIGN.md](DESIGN.md): steps, compensations, idempotency, the saga log, the outbox, stuck sagas, telling the client, testing.
+- [ISOLATION.md](ISOLATION.md): anomalies and countermeasures.
+- [COORDINATION.md](COORDINATION.md): choreography versus orchestration, and what to check in a workflow engine.
+- [LEGACY.md](LEGACY.md): turning existing multi-step processes into sagas, and participants you cannot change.

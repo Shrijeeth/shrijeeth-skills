@@ -25,6 +25,7 @@ Standard library only, Python 3.8+. Run `python3 reference_wal.py selftest`
 for a crash simulation that cuts the log at every byte offset.
 """
 
+import errno
 import json
 import os
 import shutil
@@ -60,8 +61,11 @@ def sync_file(fd: int) -> None:
         try:
             fcntl.fcntl(fd, fcntl.F_FULLFSYNC)     # macOS: plain fsync may stop at the drive cache
             return
-        except OSError:
-            pass
+        except OSError as e:
+            # Fall back only when the filesystem does not support F_FULLFSYNC.
+            # Any other error is a failed flush: falling back would retry it (rule 6).
+            if e.errno not in (errno.ENOTSUP, errno.EINVAL, errno.ENOTTY):
+                raise
     os.fsync(fd)
 
 
