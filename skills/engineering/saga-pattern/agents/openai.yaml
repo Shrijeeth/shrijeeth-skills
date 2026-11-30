@@ -1,0 +1,3 @@
+interface:
+  display_name: "Saga Pattern"
+  short_description: "Consistency across services with local and compensating transactions"

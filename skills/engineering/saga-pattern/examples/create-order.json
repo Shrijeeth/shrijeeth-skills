@@ -1,0 +1,14 @@
+{
+  "name": "create-order",
+  "steps": [
+    {"name": "create_pending_order", "participant": "orders", "type": "compensable",
+     "compensation": "reject_order", "compensation_idempotent": true, "idempotent": true, "timeout_s": 5},
+    {"name": "reserve_credit", "participant": "customers", "type": "compensable",
+     "compensation": "release_credit", "compensation_idempotent": true, "idempotent": true, "timeout_s": 5},
+    {"name": "charge_card", "participant": "payments", "type": "pivot", "idempotent": true, "timeout_s": 10},
+    {"name": "approve_order", "participant": "orders", "type": "retryable", "idempotent": true,
+     "timeout_s": 5, "max_attempts": 10},
+    {"name": "send_confirmation_email", "participant": "notifications", "type": "retryable", "idempotent": true,
+     "timeout_s": 5, "max_attempts": 20}
+  ]
+}

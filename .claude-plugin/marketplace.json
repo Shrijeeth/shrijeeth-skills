@@ -18,7 +18,8 @@
         "hexagonal-architecture",
         "twelve-factor",
         "design-patterns",
-        "durability"
+        "durability",
+        "distributed-systems"
       ]
     }
   ]
