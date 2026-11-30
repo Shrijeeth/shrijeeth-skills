@@ -263,8 +263,9 @@ METHOD = re.compile(
     r"(?P<prefix>[^;{}]*?)\b(?P<name>[A-Za-z_]\w*)\s*(?:<[^>(]*>)?\s*\((?P<params>[^()]*(?:\([^()]*\)[^()]*)*)\)"
     r"\s*(?::\s*[^;{=\n(]+?)?\s*(?:throws\s+[^;{]+?)?\s*(?P<end>\{\}|;|=>|=)")
 NOT_METHODS = {"if", "for", "while", "switch", "catch", "return", "new", "synchronized", "using", "lock",
-               "foreach", "when", "super", "this", "base", "get", "set", "init", "typeof", "sizeof", "nameof",
+               "foreach", "when", "super", "this", "base", "init", "typeof", "sizeof", "nameof",
                "fun"}
+KOTLIN_ACCESSORS = {"get", "set"}   # `get() = field` is a property accessor in Kotlin, a method elsewhere
 
 
 def parse_braces(rel: str, text: str, lang: str) -> List[TypeDecl]:
@@ -296,7 +297,7 @@ def parse_braces(rel: str, text: str, lang: str) -> List[TypeDecl]:
         methods = {}
         for mm in METHOD.finditer(body):
             mname, prefix = mm.group("name"), mm.group("prefix")
-            if mname in NOT_METHODS or "=" in prefix or re.search(r"\bnew\s*$", prefix):
+            if mname in NOT_METHODS or (lang == "kotlin" and mname in KOTLIN_ACCESSORS) or "=" in prefix or re.search(r"\bnew\s*$", prefix):
                 continue
             if mname == name or mname == "constructor" or mname == "init":
                 ctor_types = ctor_types + param_types(mm.group("params"), lang)
@@ -368,18 +369,29 @@ def analyse(decls: Sequence[TypeDecl]) -> List[Finding]:
             for c in types.get(t, []):
                 if c.lang == d.lang:
                     comp_methods.update(c.methods)
-        # Methods the decorator side defines: the decorator plus ancestors that are not on the component side.
+        # Methods the decorator side defines: the decorator itself, plus ancestors that also wrap the component
+        # (a base decorator that forwards). A method inherited from any other decorator-side ancestor, such as a
+        # convenience base class with a no-op body, runs on the decorator, not the wrapped object.
         own: Set[str] = set()
+        inherited: Dict[str, str] = {}
         for t in lineage:
             if t in comp_lineage:
                 continue
             for c in types.get(t, []):
-                if c.lang == d.lang:
+                if c.lang != d.lang:
+                    continue
+                forwards_all = "*" in c.forwards_all or component in c.forwards_all
+                wraps = t == d.name or forwards_all or any(x in comp_lineage for x in c.ctor_types)
+                if wraps:
                     own.update(c.methods)
-                    if "*" in c.forwards_all or component in c.forwards_all:
+                    if forwards_all:
                         own.update(comp_methods)
+                else:
+                    for name in c.methods:
+                        inherited.setdefault(name, t)
 
-        gaps = sorted(m.name for m in comp_methods.values() if m.has_body and m.name not in own)
+        gaps = sorted(m.name for m in comp_methods.values()
+                      if m.name not in own and (m.has_body or m.name in inherited))
         known = bool(comp_decls)
         concrete = any(c.kind == "class" for c in comp_decls)
         extends_concrete = concrete and component in d.supers
@@ -395,7 +407,9 @@ def analyse(decls: Sequence[TypeDecl]) -> List[Finding]:
             findings.append(Finding(
                 "warning", d.file, d.line, d.name, component,
                 "does not forward %s: %s has a default or inherited body there, so calls skip the wrapped "
-                "object. Override and delegate each one (or document why not)." % (", ".join(gaps), component),
+                "object. Override and delegate each one (or document why not)." % (
+                    ", ".join("%s (inherited from %s)" % (g, inherited[g]) if g in inherited else g for g in gaps),
+                    "the decorator's base class" if all(g in inherited for g in gaps) else component),
                 fingerprint("gaps", d.file, d.name, component, ",".join(gaps))))
         else:
             total = len(comp_methods)

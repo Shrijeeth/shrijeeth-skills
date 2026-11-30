@@ -158,6 +158,12 @@ ENV_NAMES = r"(?:production|prod|staging|stage|qa|uat|development|dev)"
 INSTALL = (r"\b(?:npm|yarn|pnpm)\s+(?:install|ci)\b|\bpip3?\s+install\b|\bbundle\s+install\b|"
            r"\bcomposer\s+install\b|\bgo\s+get\b")
 
+MIGRATE = (r"(?:manage\.py\s+migrate|alembic\s+upgrade|(?:rails|rake)\s+db:migrate|flyway\b[^\n]*\bmigrate|"
+           r"prisma\s+migrate\s+deploy|knex\s+migrate|sequelize\s+db:migrate|liquibase\b[^\n]*\bupdate|"
+           r"\bmix\s+ecto\.migrate|\bgoose\b[^\n]*\bup\b)")
+MIGRATE_FIX = ("Run migrations once per release as a one-off or release-phase process (factor XII). In a start "
+               "command every instance runs them, and replicas race.")
+
 RULES = [
     Rule("III-private-key", "III", "violation", "Private key committed to the repository",
          "Remove it, rotate the key, and supply it from the platform's secret store.",
@@ -206,6 +212,17 @@ RULES = [
     Rule("V-install-at-start", "V", "violation", "Dependencies installed by the start script",
          "Install during the build stage; the run stage should only start the release.", re.compile(r"""["'](?:start|serve)["']\s*:\s*["'][^"']*(?:""" + INSTALL + r""")"""),
          lambda r: os.path.basename(r) == "package.json", skip_tests=False),
+    Rule("V-migrate-at-start", "V", "check", "Migrations run by the container's start command",
+         MIGRATE_FIX, re.compile(r"(?im)^\s*(?:CMD|ENTRYPOINT)\b[^\n]*" + MIGRATE),
+         lambda r: os.path.basename(r).lower().startswith("dockerfile"), skip_tests=False),
+    Rule("V-migrate-at-start", "V", "check", "Migrations run by the start script",
+         MIGRATE_FIX, re.compile(r"(?m)^(?![ \t]*#)[^\n]*" + MIGRATE),
+         lambda r: os.path.basename(r).lower() in ("entrypoint.sh", "docker-entrypoint.sh", "start.sh", "run.sh"),
+         skip_tests=False),
+    Rule("V-migrate-at-start", "V", "check", "Migrations run by a web or worker process type",
+         MIGRATE_FIX,
+         re.compile(r"(?im)^\s*(?:web|worker)\s*:[^\n]*" + MIGRATE),
+         lambda r: os.path.basename(r).lower() == "procfile", skip_tests=False),
     Rule("V-git-pull-deploy", "V", "check", "Deploy step pulls code onto a server",
          "Build an immutable artifact in CI and release that; never mutate code in place.",
          re.compile(r"(?m)^(?![ \t]*#)[^\n#]*\bgit\s+(?:pull|fetch\b[^\n#]*&&\s*git\s+(?:reset|checkout))\b"), shell_files, skip_tests=False),

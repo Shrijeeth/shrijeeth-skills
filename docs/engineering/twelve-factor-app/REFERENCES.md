@@ -7,7 +7,7 @@
   - VISION.md (the app/platform contract as "the essence"): https://github.com/twelve-factor/twelve-factor/blob/next/VISION.md
   - UPDATE_FAQ.md (why and what is changing): https://github.com/twelve-factor/twelve-factor/blob/next/UPDATE_FAQ.md
   - Revised factor text: https://github.com/twelve-factor/twelve-factor/tree/next/content
-  - Open proposals cited in [MODERN.md](MODERN.md): Logs to telemetry (issue #3), Config and mounted secrets (#4), Identity (#9, PR #34), merging the process factors (PR #32), and facets (PR #40).
+  - Open proposals cited in the skill's [MODERN.md](../../../skills/engineering/twelve-factor-app/MODERN.md): Logs to telemetry (issue #3), Config and mounted secrets (#4), Identity (#9, PR #34), merging the process factors (PR #32), and facets (PR #40).
 - Adam Wiggins, "Applying the Unix Process Model to Web Apps" (2011), cited by factor VIII. https://adam.herokuapp.com/past/2011/5/9/applying_the_unix_process_model_to_web_apps/
 
 ## Extensions and commentary

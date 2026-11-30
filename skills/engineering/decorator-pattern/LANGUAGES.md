@@ -53,7 +53,7 @@ public final class CachedUserClient implements UserClient {
 
 - Library examples (refactoring.guru, Wikipedia): `java.io` streams (`new BufferedInputStream(new FileInputStream(f))`), `Collections.unmodifiableList`, `synchronizedMap` and `checkedSet`, `HttpServletRequestWrapper`.
 - **Default methods** on the interface are not forwarded unless overridden: the main thing the checker catches.
-- **Annotations** (`@Transactional`, `@Cacheable`) are metadata. Spring implements them with generated proxies, which are AOP rather than hand-written decorators (see [RELATED.md](RELATED.md)).
+- **Annotations** (`@Transactional`, `@Cacheable`) are metadata. Spring implements them with generated proxies, which are AOP rather than hand-written decorators.
 
 ## Kotlin
 

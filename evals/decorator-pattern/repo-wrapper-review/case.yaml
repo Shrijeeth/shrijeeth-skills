@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: decorator-pattern-repo-wrapper-review
+context:
+  scaffold_script: fixture.sh

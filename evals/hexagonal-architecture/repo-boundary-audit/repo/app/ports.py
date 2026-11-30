@@ -1,0 +1,13 @@
+from typing import Protocol, Optional
+from app.domain.order import Order
+from app.domain.customer import Customer
+
+class OrderRepository(Protocol):
+    def get(self, order_id: str) -> Optional[Order]: ...
+    def save(self, order: Order) -> None: ...
+
+class CustomerDirectory(Protocol):
+    def get(self, customer_id: str) -> Customer: ...
+
+class ForChargingPayments(Protocol):
+    def charge(self, customer_id: str, amount_cents: int, key: str) -> str: ...

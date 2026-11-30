@@ -1,6 +1,6 @@
 # Sagas in existing systems
 
-Many systems already run sagas without the name: a checkout that calls three APIs in a row, a nightly job that updates two databases, an onboarding script. When a step fails, they leave partial state that someone fixes by hand. This file turns those into explicit sagas, one improvement at a time. It is this skill's guidance, built on the sources in [REFERENCES.md](REFERENCES.md).
+Many systems already run sagas without the name: a checkout that calls three APIs in a row, a nightly job that updates two databases, an onboarding script. When a step fails, they leave partial state that someone fixes by hand. This file turns those into explicit sagas, one improvement at a time. It is this skill's guidance.
 
 ## 1. Write down what exists
 
