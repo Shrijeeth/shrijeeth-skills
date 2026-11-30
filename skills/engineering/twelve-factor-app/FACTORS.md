@@ -36,7 +36,7 @@ The "Looks like" and "Fix" lists are this skill's practical guidance. They build
 
 **Looks like:** no manifest, or a manifest without a lockfile; "install these first" steps in a README; code that shells out to `convert`, `ffmpeg`, `curl` or `git`, expecting them on the host; globally installed language packages.
 
-**Fix:** add the ecosystem's manifest and lockfile (`package-lock.json`, `poetry.lock`/`uv.lock`, `go.sum`, `Gemfile.lock`, `Cargo.lock`, Gradle or Maven lockfiles). Put system tools into the build artifact (the container image) or replace them with libraries. Pin base images.
+**Fix:** add the ecosystem's manifest and lockfile (`package-lock.json`, `poetry.lock`/`uv.lock`, `go.sum`, `Gemfile.lock`, `Cargo.lock`, Gradle or Maven lockfiles). Put system tools into the build artifact (bundled binaries, a package dependency, or the container image) or replace them with libraries. Pin the toolchain and runtime versions (a version file such as `.tool-versions` or `.nvmrc`, a pinned VM or base image).
 
 **Ask:** Can a new machine with only the language runtime (or only a container runtime) build and run the app from the repo?
 
@@ -159,7 +159,7 @@ The litmus test, quoted from the source: "whether the codebase could be made ope
 
 **Looks like:** SQLite or in-memory substitutes in development; different major versions between staging and production; weekly or monthly deploys; a separate ops team deploying code it did not write.
 
-**Fix:** run real backing services locally (Docker Compose, Testcontainers, dev containers) at production versions; deploy small and often; give developers deploy access and production visibility.
+**Fix:** run the same backing services locally at production versions, by whatever means the team has (OS packages pinned to the production version, a shared dev instance, or containers such as Docker Compose, Testcontainers and dev containers); deploy small and often; give developers deploy access and production visibility.
 
 **Ask:** How long does a merged change take to reach production? What differs between staging and production?
 
@@ -189,7 +189,7 @@ The litmus test, quoted from the source: "whether the codebase could be made ope
 
 **Looks like:** migration scripts kept in a separate repo; fix-up SQL pasted by hand; a "jump box" with its own copy of the code; scripts that need different dependencies from the app.
 
-**Fix:** migrations and tasks become commands inside the app (`manage.py`, `rake`, `bin/console`, a CLI entry point); run them as a one-off job from the same artifact and config (`kubectl run` or a Job with the same image tag, `heroku run`, an ECS task).
+**Fix:** migrations and tasks become commands inside the app (`manage.py`, `rake`, `bin/console`, a CLI entry point); run them as a one-off process from the same artifact and config: on a server, from the deployed release directory with the service's environment loaded; on a platform, its one-off command (a Kubernetes Job with the same image tag, `heroku run`, an ECS task).
 
 **Note:** an open proposal would merge this factor into Processes. See [MODERN.md](MODERN.md).
 

@@ -31,14 +31,14 @@ Where they come from: ports, adapters, primary/secondary and driving/driven are 
 
 These are the invariants of the target state. A design that breaks one is not hexagonal, whatever its folders are called. In an existing system, move toward them one slice at a time and never make the boundary worse; see [LEGACY.md](LEGACY.md).
 
-1. **Dependencies point inward.** The app imports nothing from adapters, frameworks, ORMs, SDKs or drivers. Adapters depend on the app's ports. The app depends on nothing.
+1. **Dependencies point inward.** The app imports nothing from adapters, frameworks, ORMs, SDKs or drivers. Adapters depend on the app's ports. The app depends on nothing outside itself except the language, its standard library, and small libraries that carry no I/O or framework (date, money or collection utilities).
 2. **Ports belong to the app.** They live inside the app's source, in the app's language, with the app's own data types. Never in an `infrastructure/` package, never shaped like a vendor API.
 3. **Shape and name ports by purpose, not technology.** Not `DatabasePort`, `KafkaPort`, `StripeGateway`. A purpose-shaped port survives a technology change; Cockburn's weather-alert team gained exactly that when they started designing interfaces "by purpose rather than by technology". For new ports, prefer the "for …ing" form (`ForPlacingOrders`, `ForGettingTaxRates`), a convention from Garrido de Paz. Existing purpose-shaped names such as `RateRepository` (Cockburn's own 2005 sample) are fine; see [PORTS.md](PORTS.md).
 4. **Adapters only translate.** No business rule lives in an adapter. If deleting an adapter would delete a rule, the rule is in the wrong place.
 5. **Nothing technology-specific crosses a port.** No ORM entities, HTTP request objects, SDK error types, or driver connections in port signatures. Map at the adapter.
 6. **Adapters do not talk to each other.** A driving adapter calls the app, never a driven adapter directly.
 7. **Only the configurator wires.** The app never constructs or imports an adapter, reads env vars to pick one, or calls a service locator.
-8. **Each port has at least two adapters: one for tests, one for production.** The test adapter is what makes the seam real. If you cannot write an in-memory adapter for a driven port, the port is shaped like its technology (see rule 5).
+8. **Each port has at least two adapters: one for tests, one for production.** The test adapter is what makes the seam real. If you cannot write an in-memory adapter for a driven port, the port is shaped like its technology (see rule 5). While migrating a legacy area, the production adapter alone, with the test double planned and recorded, is an acceptable interim.
 9. **The inside is unprescribed.** The pattern says nothing about layers, DDD, entities or services inside the hexagon. Do not invent a "ports layer" between the app and adapters; ports are the app's edge, not a layer.
 10. **Few ports.** Cockburn found two to four in practice. Group operations by the conversation they belong to, not one port per table and not one per method. See [PORTS.md](PORTS.md).
 
@@ -51,6 +51,8 @@ Say so plainly when it does not pay. The pattern costs indirection and mapping c
 Pick the one that matches the request.
 
 ### A. Designing a new app or feature
+
+These steps assume you can choose the structure. To add a feature to an existing app that is not hexagonal, apply them to the new feature only: define its ports, build its app code behind them, wire it in the existing bootstrap code (which plays the configurator), and leave the rest of the codebase alone. Workflow B covers moving old code.
 
 1. **List the actors.** Write down every driving actor (who or what starts conversations) and every driven actor (what the app needs from the world). Include tests as a driving actor.
 2. **Draw the ports.** For each group of related conversations, name a port by its purpose ("For…ing…" works well). Define its operations in the app's vocabulary with the app's types. Decide sync or async and the error results from what the production adapter will really do (network calls fail, take time).
@@ -68,7 +70,7 @@ Do not rewrite, and do not reorganize folders first. Move one seam at a time, ke
 4. **Wrap the existing code** in a driven adapter implementing that port; the legacy implementation is the first production adapter. Write an in-memory test double too.
 5. **Pull the rules inward** into app code that receives the port as a parameter (constructor, function argument, or a default that falls back to the legacy implementation until the configurator takes over). The old entry point (controller, handler, job) becomes a driving adapter that calls the app.
 6. **Move wiring into the configurator.**
-7. **Lock it in.** Run the dependency checker (below) in CI with a baseline, so existing violations are tolerated but new ones fail. Re-baseline as violations get fixed.
+7. **Lock it in.** Run the dependency checker (below) with a baseline wherever checks already run (CI, a pre-commit hook, or by hand before a release), so existing violations are tolerated but new ones fail. Re-baseline as violations get fixed.
 
 ### C. Reviewing code for hexagonal violations
 
@@ -88,6 +90,10 @@ python3 <skill-dir>/scripts/check_hexagon.py \
   --adapters src/adapters \
   --forbid express --forbid pg --forbid @aws-sdk \
   --exclude '**/*.test.ts'
+
+# In an existing codebase: record today's violations once, then fail only on new ones.
+python3 <skill-dir>/scripts/check_hexagon.py --app src/app --adapters src/adapters --write-baseline hexagon-baseline.json
+python3 <skill-dir>/scripts/check_hexagon.py --app src/app --adapters src/adapters --baseline hexagon-baseline.json
 ```
 
 - `--app` and `--adapters` repeat; `--adapters` may also name the configurator file so the app cannot import it.
@@ -97,6 +103,9 @@ python3 <skill-dir>/scripts/check_hexagon.py \
 - `--json` prints machine-readable findings. Exit code is `0` when clean, `1` on violations, `2` on bad arguments.
 - When the app and adapters share folders, lean on `--forbid`: it needs no folder boundaries.
 - For other languages, or richer rules such as "adapters must not import each other", use the ecosystem's own tool (ArchUnit, import-linter, dependency-cruiser, depguard, NetArchTest, Deptrac, Packwerk) or separate build modules. See [LEGACY.md](LEGACY.md#8-enforce-without-stopping-the-world).
+
+- Inside each `--app` path, directories that usually hold dependencies or build output (`node_modules`, `vendor`, `build`, `dist`, `bin`, `target`, `obj`, …) are skipped. Pass `--no-default-skip` if a legacy app keeps source in one of them.
+- Languages the checker does not parse (Rust, Swift, PHP, Ruby, C/C++, COBOL and others): use an ecosystem tool from LEGACY.md if one exists, or search the app's imports or includes by hand for adapter paths and infrastructure packages. Without Python, do the same search by hand.
 
 The checker proves direction only. It cannot judge port naming, signature leaks, or logic in adapters; review those by hand.
 

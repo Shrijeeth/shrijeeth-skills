@@ -255,14 +255,15 @@ def check_import(file_rel: str, imp: Import, lang: str, adapters: Sequence[str],
 
 # ---------------------------------------------------------------- walking
 
-def source_files(directory: str, root: str, excludes: Sequence[str]) -> Iterator[Tuple[str, str]]:
+def source_files(directory: str, root: str, excludes: Sequence[str],
+                 default_skip: bool = True) -> Iterator[Tuple[str, str]]:
     start = os.path.join(root, directory)
     if os.path.isfile(start):
         candidates = [start]
     else:
         candidates = []
         for here, dirs, files in os.walk(start):
-            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+            dirs[:] = sorted(d for d in dirs if d != ".git" and (not default_skip or d not in SKIP_DIRS))
             candidates.extend(os.path.join(here, f) for f in sorted(files))
     for path in candidates:
         lang = LANGUAGES.get(os.path.splitext(path)[1])
@@ -275,12 +276,12 @@ def source_files(directory: str, root: str, excludes: Sequence[str]) -> Iterator
 
 
 def check(root: str, apps: Sequence[str], adapters: Sequence[str], forbid: Sequence[str],
-          excludes: Sequence[str]) -> Tuple[List[Violation], int]:
+          excludes: Sequence[str], default_skip: bool = True) -> Tuple[List[Violation], int]:
     violations = []
     scanned = 0
     go_module = go_module_path(root)
     for app in apps:
-        for rel, lang in source_files(app, root, excludes):
+        for rel, lang in source_files(app, root, excludes, default_skip):
             scanned += 1
             with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
@@ -304,6 +305,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                              "org.springframework); repeatable")
     parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                         help="glob relative to --root to skip, e.g. '**/*.test.ts'; repeatable")
+    parser.add_argument("--no-default-skip", action="store_true",
+                        help="also scan directories skipped by default (build, bin, vendor, dist, target, ...)")
     parser.add_argument("--json", action="store_true", help="print findings as JSON")
     baseline = parser.add_mutually_exclusive_group()
     baseline.add_argument("--write-baseline", metavar="FILE",
@@ -328,7 +331,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if inside(adapter, app) or inside(app, adapter):
                 parser.error("--adapters %s overlaps --app %s" % (adapter, app))
 
-    violations, scanned = check(root, apps, adapters, args.forbid, args.exclude)
+    violations, scanned = check(root, apps, adapters, args.forbid, args.exclude, not args.no_default_skip)
 
     # Baseline entries omit line numbers, so unrelated edits that shift lines do not break them.
     def key(v):

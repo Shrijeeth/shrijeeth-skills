@@ -1,0 +1,3 @@
+interface:
+  display_name: "Decorator Pattern"
+  short_description: "Wrap objects to add behaviour without changing their class"

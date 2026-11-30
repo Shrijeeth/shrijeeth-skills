@@ -21,7 +21,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Sequence
+from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Sequence, Tuple
 
 FACTORS = {
     "I": "Codebase", "II": "Dependencies", "III": "Config", "IV": "Backing services",
@@ -211,7 +211,7 @@ RULES = [
          re.compile(r"(?m)^(?![ \t]*#)[^\n#]*\bgit\s+(?:pull|fetch\b[^\n#]*&&\s*git\s+(?:reset|checkout))\b"), shell_files, skip_tests=False),
     Rule("VI-sticky-session", "VI", "check", "Load-balancer session affinity (sticky sessions)",
          "Move session state to a shared store, then remove affinity.",
-         re.compile(r"""(?i)\bip_hash\b|sessionAffinity\s*:\s*ClientIP|\bsticky[_-]?sessions?\b|"""
+         re.compile(r"""(?i)\bip_hash\b|sessionAffinity\s*:\s*ClientIP|(?<![\w-])sticky[_-]?sessions?\b|"""
                     r"""stickiness\s*[{:=]|affinity\s*[:=]\s*['"]?cookie|\bsticky\s+cookie\b"""),
          infra_files, skip_tests=False),
     Rule("VI-local-session-store", "VI", "check", "Sessions kept in process memory or on local disk",
@@ -246,9 +246,9 @@ RULES = [
 
 # ---------------------------------------------------------------- scanning
 
-def walk(root: str, excludes: Sequence[str]) -> Iterator[str]:
+def walk(root: str, excludes: Sequence[str], default_skip: bool = True) -> Iterator[str]:
     for here, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if d != ".git" and (not default_skip or d not in SKIP_DIRS))
         for name in sorted(files):
             rel = os.path.relpath(os.path.join(here, name), root).replace(os.sep, "/")
             if any(fnmatch.fnmatch(rel, p) for p in excludes):
@@ -292,12 +292,31 @@ def scan_rules(root: str, files: Sequence[str]) -> List[Finding]:
     return findings
 
 
-def git_tracked(root: str) -> Optional[List[str]]:
+OTHER_VCS_MARKERS = (".hg", ".svn", ".p4config", "$tf", ".tf", "CVS", ".bzr", ".fossil")
+
+
+def git_tracked(root: str) -> Tuple[str, Optional[List[str]]]:
+    """Return ("ok", files), ("no-git", None) when git is not installed, or ("not-repo", None)."""
     try:
-        out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, check=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return [p for p in out.stdout.decode("utf-8", "replace").split("\0") if p]
+        out = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True, timeout=30)
+    except OSError:
+        return "no-git", None
+    except subprocess.SubprocessError:
+        return "not-repo", None
+    if out.returncode != 0:
+        return "not-repo", None
+    return "ok", [p for p in out.stdout.decode("utf-8", "replace").split("\0") if p]
+
+
+def has_other_vcs(root: str) -> bool:
+    here = root
+    while True:
+        if any(os.path.exists(os.path.join(here, m)) for m in OTHER_VCS_MARKERS + (".git",)):
+            return True
+        parent = os.path.dirname(here)
+        if parent == here:
+            return False
+        here = parent
 
 
 def project_findings(root: str, files: Sequence[str]) -> List[Finding]:
@@ -306,10 +325,20 @@ def project_findings(root: str, files: Sequence[str]) -> List[Finding]:
     def add(rule, factor, severity, rel, message, fix):
         findings.append(Finding(rule, factor, severity, rel, 0, message, fix, fingerprint(rule, rel, "")))
 
-    tracked = git_tracked(root)
-    if tracked is None and not os.path.isdir(os.path.join(root, ".hg")) and not os.path.isdir(os.path.join(root, ".svn")):
-        add("I-no-vcs", "I", "violation", ".", "Not tracked in version control (or git is unavailable)",
-            "Track the app in a version control system; deploy only from it.")
+    status, tracked = git_tracked(root)
+    if status != "ok" and not has_other_vcs(root):
+        add("I-no-vcs", "I", "check", ".", "No version control detected (looked for git, hg, svn, Perforce, TFVC, "
+            "CVS, Bazaar, Fossil)", "Track the app in a version control system; deploy only from it.")
+    if tracked is None:
+        # Cannot tell which files are committed: flag env files that exist so a person can confirm.
+        for rel in files:
+            base = os.path.basename(rel)
+            if re.fullmatch(r"\.env(\.[\w-]+)?", base) and not re.search(r"example|sample|template|dist|defaults?$",
+                                                                       base):
+                add("III-env-file-committed", "III", "check", rel,
+                    "Environment file present (%s; cannot tell if it is committed)"
+                    % ("git not installed" if status == "no-git" else "not a git repository"),
+                    "Make sure it is not in version control; keep a placeholder .env.example instead.")
 
     for rel in tracked or []:
         base = os.path.basename(rel)
@@ -400,6 +429,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--root", default=".", help="repository root (default: .)")
     parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                         help="glob relative to --root to skip; repeatable")
+    parser.add_argument("--no-default-skip", action="store_true",
+                        help="also scan directories skipped by default (build, bin, vendor, dist, target, ...)")
     parser.add_argument("--json", action="store_true", help="print findings as JSON")
     parser.add_argument("--fail-on", choices=("violation", "check"),
                         help="exit 1 if a finding at this severity or above remains")
@@ -412,7 +443,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not os.path.isdir(root):
         parser.error("--root %s is not a directory" % args.root)
 
-    files = list(walk(root, args.exclude))
+    files = list(walk(root, args.exclude, not args.no_default_skip))
     findings = scan_rules(root, files) + project_findings(root, files)
 
     if args.write_baseline:

@@ -22,6 +22,9 @@ spec.loader.exec_module(audit)
 SECRET = "s3cr3tValue-9f8e7d"
 # Assembled at runtime so this test file does not itself contain a key-shaped literal.
 FAKE_AWS_KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
+KEY_HEADER = "-----BEGIN RSA " + "PRIVATE KEY-----"
+STICKY = "ip_" + "hash"
+DAEMON_FLAG = "--" + "daemon"
 
 
 class AuditTest(unittest.TestCase):
@@ -72,8 +75,8 @@ class AuditTest(unittest.TestCase):
         self.write(".env", f"API_KEY={FAKE_AWS_KEY}\n")
         self.write(".env.example", "API_KEY=\n")
         self.write("deploy.sh", "# a comment mentioning git pull is fine\nssh prod 'cd app && git pull && restart'\n")
-        self.write("nginx.conf", "upstream app { ip_hash; server a; server b; }\n")
-        self.write("Procfile", "web: node server.js --daemon\n")
+        self.write("nginx.conf", "upstream app { %s; server a; server b; }\n" % STICKY)
+        self.write("Procfile", "web: node server.js %s\n" % DAEMON_FLAG)
         self.write("Dockerfile", "FROM node:22\nRUN npm ci\nCMD npm install && node server.js\n")
 
     def test_flags_a_legacy_app_by_factor(self):
@@ -114,8 +117,25 @@ class AuditTest(unittest.TestCase):
 
     def test_not_in_version_control(self):
         self.write("requirements.txt", "flask==3.0.0\n")
+        self.write(".env", "API_KEY=\n")
         _, result, _ = self.run_audit()
-        self.assertIn("I-no-vcs", self.rules(result))
+        levels = {f["rule"]: f["severity"] for f in result["findings"]}
+        # Without git the script cannot know what is committed, so both are checks, not violations.
+        self.assertEqual(levels["I-no-vcs"], "check")
+        self.assertEqual(levels["III-env-file-committed"], "check")
+
+    def test_other_vcs_is_recognized(self):
+        self.write("requirements.txt", "flask==3.0.0\n")
+        os.makedirs(os.path.join(self.root, ".svn"))
+        _, result, _ = self.run_audit()
+        self.assertNotIn("I-no-vcs", self.rules(result))
+
+    def test_no_default_skip_scans_build_dirs(self):
+        self.write("requirements.txt", "flask==3.0.0\n")
+        self.write("build/app/server.py", f'password = "{SECRET}"\n')
+        self.git_add_all()
+        self.assertNotIn("III-secret-literal", self.rules(self.run_audit()[1]))
+        self.assertIn("III-secret-literal", self.rules(self.run_audit("--no-default-skip")[1]))
 
     def test_fail_on_and_baseline(self):
         self.legacy_app()
@@ -138,7 +158,7 @@ class AuditTest(unittest.TestCase):
 
         # A new violation fails; a removed one is counted as fixed.
         self.write("server.js", "\n" + body.replace("app.listen(3000);", "app.listen(Number(process.env.PORT));")
-                   + 'const token = "-----BEGIN RSA PRIVATE KEY-----";\n')
+                   + 'const token = "%s";\n' % KEY_HEADER)
         code, result, _ = self.run_audit("--baseline", baseline, "--fail-on", "violation")
         self.assertEqual(code, 1)
         self.assertEqual(self.rules(result), ["III-private-key"])

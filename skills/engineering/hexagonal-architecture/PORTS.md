@@ -48,7 +48,7 @@ In many languages the driving port is simply the public interface of the app's u
 - a driving adapter is tested against a stub app (see [TESTING.md](TESTING.md)), or
 - several app implementations exist (rare).
 
-Otherwise the app class's public methods are the driving port. Do not add an interface per class inside the app; only ports need to be interfaces.
+Otherwise the app's public entry points (methods, functions, or module exports) are the driving port. Do not add an interface per class or module inside the app; only ports need to be interfaces.
 
 ## What is not a port
 

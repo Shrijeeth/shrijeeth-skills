@@ -28,6 +28,15 @@ skills/<bucket>/<skill-name>/
 - Name sources for factual claims, and keep the skill's own conventions clearly separate from what the source says.
 - Scripts get tests in `tests/`.
 
+## Every skill works for new and legacy projects
+
+A skill must apply as written to a greenfield project and to an old codebase, in any language, paradigm, framework or platform. Before shipping one, check:
+
+- **A legacy path.** Every workflow that changes code has a route for existing systems: map what exists before moving anything, add a safety net (characterization or smoke tests) when tests are missing, change one slice at a time, and record where the skill deliberately stops. Put the detail in a `LEGACY.md` reference file.
+- **No hidden assumptions.** Do not assume tests, CI, a DI container, a container platform, a particular repo layout, or one paradigm (classes, constructors, interfaces). Where an example uses one, say so and give the alternatives, such as functions, modules, procedural code, or messages between services.
+- **Targets, not gates.** Rules describe the end state. Say how to move toward them incrementally, and never require all-or-nothing adoption.
+- **Scripts that can be adopted gradually.** A script that reports violations takes its paths as arguments instead of assuming a layout, degrades gracefully without git, and offers `--write-baseline` / `--baseline`, so an existing codebase fails only on new findings.
+
 ## Checks
 
 Run all of these before committing:
