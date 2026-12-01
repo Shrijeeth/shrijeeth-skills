@@ -1,6 +1,6 @@
 ---
 name: saga-pattern
-description: Design, review, or retrofit sagas, which keep data consistent across services or systems with local and compensating transactions instead of distributed transactions. Use when a business operation spans several services, databases or external APIs and must not leave partial state when a step fails, or the user asks about sagas, compensating transactions, choreography versus orchestration, the transactional outbox, or idempotent consumers.
+description: Design, review, or retrofit sagas, which keep data consistent across services or systems with local and compensating transactions instead of distributed transactions. Use when a business operation spans several services, databases or external APIs and must not leave partial state when a step fails, when adding a step to an existing flow that calls several systems in a row (a script, job or handler), or the user asks about sagas, compensating transactions, choreography versus orchestration, the transactional outbox, or idempotent consumers.
 ---
 
 # Saga pattern
@@ -43,7 +43,13 @@ Do not use a saga when the data can live in one database, when the business cann
 5. Reorder so the irreversible step becomes the pivot.
 6. Add an outbox.
 
-**C. Review.** Run the checker on the spec. Then check by hand: a coordinator crash between "step done" and "next step sent", duplicate messages, a compensation failing, and two sagas on one record.
+**C. Add a step to an existing flow.** Agents usually just append the call, adding one more way to leave partial state or duplicates on a re-run ([LEGACY.md](LEGACY.md#8-adding-a-step-to-an-existing-flow)):
+1. Place it by rule 3. Side effects the business can live without (a chat channel, an email) go after the pivot, as retryable steps.
+2. Make it safe to re-run: look up or record its result by a stable key first, and treat "already exists" as success.
+3. Give it a compensation if a later step can fail; decide whether its failure fails the run.
+4. Tell the user what the flow already lacks, with the fix for each (an idempotency key per step, a compensation, reordering so billing comes last). Fix what the new step needs; offer the rest.
+
+**D. Review.** Run the checker on the spec. Then check by hand: a coordinator crash between "step done" and "next step sent", duplicate messages, a compensation failing, and two sagas on one record.
 
 ## Scripts
 

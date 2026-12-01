@@ -55,3 +55,29 @@ Start with step 1 of section 3 only: a saga log plus an alert for runs stuck too
 ## 7. When to stop
 
 Stop when every failure in the failure matrix has an automated outcome (compensated, or completed by retries), or a documented manual procedure with an alert. Steps whose failures are rare and cheap to fix by hand may stay manual. Say so in the saga spec.
+
+## 8. Adding a step to an existing flow
+
+The most common saga change is a new step in a flow that already exists: "also create a Slack channel", "also register the customer with the tax service". Appending the call is the usual mistake. If the new step fails, earlier steps stay done; if the flow is re-run (a cron job, a queue redelivery, a person pressing retry), earlier steps and the new one run again.
+
+Before writing the call, answer:
+
+| Question | Typical answer |
+|---|---|
+| Is it compensable, the pivot, or retryable? | Most added steps are side effects that can be retried: place them after the pivot. |
+| What happens if the flow is re-run after this step succeeded? | It must not create a second one. Look it up by a stable key (the run or signup ID, a deterministic name) or store its ID before moving on, and treat "already exists" as success. |
+| What happens if a later step fails? | Undo it (archive, delete, cancel) as part of the compensations, or leave it and say why. |
+| Should its failure fail the run? | Not if the business can live without it and the earlier steps are not safe to re-run; record the failure and retry it on its own instead. |
+| Where is progress recorded? | Record its result with the rest of the run's state, so a re-run skips it. |
+
+A sketch, in Python, for a step added after a tenant is created. The pattern is the same in any language:
+
+```python
+channel_id = db.get_channel(signup_id)                  # recorded by an earlier run?
+if channel_id is None:
+    channel_id = slack.find_channel(name) or slack.create_channel(name)   # "already exists" is success
+    db.save_channel(signup_id, channel_id)              # record before the next step
+```
+
+If the flow has no saga log, no idempotency and no compensations, do not fix all of it inside the feature change. Make the new step safe, tell the user what the flow already lacks, and offer section 3 as the follow-up.
+

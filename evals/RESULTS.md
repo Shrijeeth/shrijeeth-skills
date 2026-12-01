@@ -41,8 +41,30 @@ Per case, score with plugin / without. Bold marks a difference.
 - **Haiku rarely loads the skills** (3 of 15). Its gains came in runs where the skill never loaded, so they cannot be credited to the skill's content; with one run per case they are as likely to be noise. Making smaller models load a skill is the open problem for them.
 - **Stronger models run the scripts.** Opus and Fable ran the checker in all 4 repo cases with a script; Haiku and Sonnet in 2.
 - **Skills fire without being named.** Sonnet, Opus and Fable loaded the write-ahead-log skill for a "production readiness" review that never mentions durability.
-- **No model makes a new step safe unasked.** In `saga: repo-add-step`, every model in both arms appended the Slack call without making it idempotent or compensable, even though most then warned in the reply that the existing flow leaves partial state. That is a gap in the saga skill to close: it should say what to do when adding a step to an existing multi-step flow.
+- **No model makes a new step safe unasked.** In `saga: repo-add-step`, every model in both arms appended the Slack call without making it idempotent or compensable, even though most then warned in the reply that the existing flow leaves partial state. That gap is now closed; see [Follow-up: adding a step to a saga](#follow-up-adding-a-step-to-a-saga).
 - **Building the repo cases found bugs in the skills themselves**, fixed alongside: the decorator checker missed no-op methods inherited from a convenience base class and TypeScript methods named `get`; the twelve-factor audit missed migrations in a container's start command. An earlier pass found the write-ahead-log reference code retrying a failed flush.
+
+## Follow-up: adding a step to a saga
+
+The saga skill now has a workflow for adding a step to an existing flow. It says to place the step after the point of no return, make it safe to re-run with a stable key, decide how its failure is handled, and tell the user what the flow already lacks along with the fix for each gap.
+
+The case's code check is now two regex graders on `onboard.py`, not an LLM rubric:
+- **rerun-safe** looks for a recorded or existing channel being checked before one is created, or for `name_taken` being handled.
+- **failure-handled** looks for a try/except around `create_channel`, for the call coming after `mark_onboarded`, or for an `archive_channel` compensation.
+
+The Sonnet judge had failed code that met the rubric. The regexes give the same verdict as a hand reading on all 10 stored answers from the earlier rounds.
+
+Sonnet 5.5, 3 runs per arm, judged by Sonnet:
+
+| | With plugin | Without |
+|---|---|---|
+| Skill loaded | 3 of 3 (before the fix: 0) | – |
+| rerun-safe | 3 of 3 | 0 of 3 |
+| failure-handled | 3 of 3 | 2 of 3 |
+| reply warns about the flow's existing gaps and names a fix | 1 of 3 | 1 of 3 |
+| Mean score | 0.67 | 0.33 |
+
+One with-plugin reply was judged before step 4 asked for a fix for each gap: it named the gaps and offered to fix them, but proposed no remedy. Under the earlier LLM code rubric, Opus 5.5 wrote passing code in 1 of 2 runs with the plugin and 0 of 2 without. Haiku 5.5 did not load the skill. The other models have not been rerun with the new graders.
 
 ## Caveats
 
