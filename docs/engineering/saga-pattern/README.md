@@ -43,6 +43,17 @@ Microsoft's assessment:
 - **Choreography** suits simple flows with few participants, and has no coordinator to build or fail. It gets hard to follow as it grows, and risks cyclic dependencies.
 - **Orchestration** suits complex flows, keeps responsibilities clear, and avoids cycles. It adds coordination logic and a component that must not fail.
 
+## Adding a step to a flow you already have
+
+Most saga work is not a new design but one more call in an existing script or handler: "also create a Slack channel". Appending the call is the common mistake. If the new step fails, the earlier steps stay done. If the flow runs again (a cron job, a redelivered message, a person pressing retry), every step runs again, including ones that charge money.
+
+Before adding the call, ask:
+
+- **Where does it go?** Side effects the business can live without belong after the point of no return, as steps that are retried until they succeed.
+- **What if it runs twice?** Look it up or record its result by a stable key first, and treat "already exists" as success.
+- **What if a later step fails?** Undo it as part of the compensations, or decide to keep it and say why.
+- **What does the flow already lack?** Say so, and fix it separately; one feature change should not try to rebuild the whole flow.
+
 ## When not to use a saga
 
 - The data can live in one database: one local transaction is simpler and isolated.
